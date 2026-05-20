@@ -33,7 +33,7 @@ class PriorityQueue:
 class TaskScheduler:
     def __init__(self):
         self._queues: Dict[str, PriorityQueue] = {}
-        self._scheduled: Dict[str, float] = {}
+        self._scheduled: Dict[str, Dict[str, Any]] = {}
         self._in_flight: Dict[str, Dict] = {}
         self._max_retries = 3
 
@@ -51,16 +51,22 @@ class TaskScheduler:
     def schedule(self, task: Dict, delay: float, queue: str = "default", priority: int = 0) -> str:
         task_id = str(uuid4())
         task["id"] = task_id
-        self._scheduled[task_id] = time.time() + delay
+        task["scheduled_at"] = time.time() + delay
+        task["queue"] = queue
+        task["priority"] = priority
+        task["retries"] = 0
+        self._scheduled[task_id] = task
         return task_id
 
     async def dequeue(self, queue: str = "default", timeout: float = 1.0) -> Optional[Dict]:
         now = time.time()
-        expired = [tid for tid, t in self._scheduled.items() if t <= now]
+        expired = [
+            tid for tid, task in self._scheduled.items()
+            if task["queue"] == queue and task["scheduled_at"] <= now
+        ]
         for tid in expired:
             task = self._scheduled.pop(tid)
-            if task:
-                self.enqueue(task, queue)
+            self._enqueue_existing(task, queue, task.get("priority", 0))
 
         if queue in self._queues and len(self._queues[queue]) > 0:
             task = self._queues[queue].pop()
@@ -77,9 +83,17 @@ class TaskScheduler:
         if task:
             task["retries"] += 1
             if task["retries"] < self._max_retries:
-                self.enqueue(task, queue, priority=task.get("priority", 0))
+                self._enqueue_existing(task, queue, priority=task.get("priority", 0))
                 return True
         return False
+
+    def _enqueue_existing(self, task: Dict, queue: str = "default", priority: int = 0) -> None:
+        task["enqueued_at"] = time.time()
+        task["queue"] = queue
+        task["priority"] = priority
+        if queue not in self._queues:
+            self._queues[queue] = PriorityQueue()
+        self._queues[queue].push(task, priority)
 
 # 2019-04-25T08:37:12 update
 

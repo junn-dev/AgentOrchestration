@@ -1,5 +1,14 @@
 import pytest
-from src.orchestrator.scheduler import TaskScheduler
+import importlib.util
+from pathlib import Path
+
+
+MODULE_PATH = Path(__file__).resolve().parents[1] / "src" / "orchestrator" / "scheduler.py"
+spec = importlib.util.spec_from_file_location("scheduler_under_test", MODULE_PATH)
+scheduler_module = importlib.util.module_from_spec(spec)
+assert spec.loader is not None
+spec.loader.exec_module(scheduler_module)
+TaskScheduler = scheduler_module.TaskScheduler
 
 
 class TestTaskScheduler:
@@ -35,6 +44,27 @@ class TestTaskScheduler:
         import asyncio
         task = asyncio.run(self.scheduler.dequeue())
         assert self.scheduler.fail(task["id"])
+
+    def test_scheduled_task_dequeues_original_payload_after_delay(self, monkeypatch):
+        now = [1000.0]
+        monkeypatch.setattr(scheduler_module.time, "time", lambda: now[0])
+
+        task_id = self.scheduler.schedule(
+            {"type": "delayed", "payload": {"data": 1}},
+            delay=5.0,
+            priority=7,
+        )
+
+        import asyncio
+        assert asyncio.run(self.scheduler.dequeue()) is None
+
+        now[0] = 1005.0
+        task = asyncio.run(self.scheduler.dequeue())
+
+        assert task["id"] == task_id
+        assert task["type"] == "delayed"
+        assert task["payload"] == {"data": 1}
+        assert task["priority"] == 7
 
 # 2019-01-09T19:07:03 update
 
