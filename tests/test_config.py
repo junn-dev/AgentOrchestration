@@ -1,4 +1,5 @@
 import pytest
+import os
 from src.common.config import Config
 
 
@@ -31,6 +32,27 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_env_overrides_coerce_numeric_values(self, monkeypatch):
+        monkeypatch.setattr(
+            os,
+            "environ",
+            {
+                "AO_SERVER_PORT": "8080",
+                "AO_LIMIT_DELTA": "-3",
+                "AO_RATE": "0.75",
+                "AO_SCIENTIFIC": "1e-3",
+                "AO_VERSION": "0012a",
+            },
+        )
+
+        config = Config()
+
+        assert config.get("server.port") == 8080
+        assert config.get("limit.delta") == -3
+        assert config.get("rate") == 0.75
+        assert config.get("scientific") == 0.001
+        assert config.get("version") == "0012a"
 
 # 2019-02-01T18:58:35 update
 
