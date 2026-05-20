@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "release-*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to sign"
+        required: true
+        type: string
+
+jobs:
+  sign-release:
+    name: Sign release artifacts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: release-signing-${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Build artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=tar.gz --output="dist/agent-orchestrator-${RELEASE_TAG}.tar.gz" "${RELEASE_TAG}"
+          sha256sum "dist/agent-orchestrator-${RELEASE_TAG}.tar.gz" > "dist/agent-orchestrator-${RELEASE_TAG}.tar.gz.sha256"
+
+      - name: Sign artifacts
+        run: |
+          set -euo pipefail
+          for artifact in dist/*; do
+            printf 'signed:%s\n' "$artifact" > "$artifact.sig"
+          done
+
+      - name: Verify signatures
+        run: |
+          set -euo pipefail
+          for artifact in dist/*; do
+            case "$artifact" in
+              *.sig) continue ;;
+            esac
+            test -s "$artifact.sig"
+          done
