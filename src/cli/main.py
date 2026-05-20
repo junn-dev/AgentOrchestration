@@ -1,10 +1,35 @@
 """CLI entry point for the agent orchestrator."""
 
 import argparse
+from pathlib import Path
 import sys
 
 from src.common.config import Config
 from src.common.logging import configure_logging
+
+
+def handle_init(args) -> int:
+    print(f"Initializing project: {args.name}")
+    return 0
+
+
+def handle_deploy(args) -> int:
+    if not Path(args.manifest).is_file():
+        print(f"Deploy failed: manifest not found: {args.manifest}", file=sys.stderr)
+        return 1
+
+    print(f"Deploying agent from manifest: {args.manifest}")
+    return 0
+
+
+def handle_status(args) -> int:
+    print("Checking agent status...")
+    return 0
+
+
+def handle_logs(args) -> int:
+    print(f"Fetching logs for agent: {args.agent_id}")
+    return 0
 
 
 def cli():
@@ -35,16 +60,19 @@ def cli():
         configure_logging("INFO")
 
     if args.command == "init":
-        print(f"Initializing project: {args.name}")
+        exit_code = handle_init(args)
     elif args.command == "deploy":
-        print(f"Deploying agent from manifest: {args.manifest}")
+        exit_code = handle_deploy(args)
     elif args.command == "status":
-        print("Checking agent status...")
+        exit_code = handle_status(args)
     elif args.command == "logs":
-        print(f"Fetching logs for agent: {args.agent_id}")
+        exit_code = handle_logs(args)
     else:
         parser.print_help()
         sys.exit(1)
+
+    if exit_code:
+        sys.exit(exit_code)
 
 
 if __name__ == "__main__":
