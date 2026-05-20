@@ -21,6 +21,7 @@ class AgentRegistry:
         self.storage_backend = storage_backend
         self._agents: Dict[str, Dict[str, Any]] = {}
         self._index: Dict[str, List[str]] = {}
+        self._routing_cache: Dict[str, Optional[str]] = {}
 
     def register(self, name: str, agent_type: str, config: Optional[Dict] = None) -> str:
         agent_id = str(uuid.uuid4())
@@ -34,12 +35,14 @@ class AgentRegistry:
             "created_at": timestamp,
             "updated_at": timestamp,
             "version": "1.0.0",
+            "healthy": True,
             "metrics": {"tasks_completed": 0, "errors": 0, "uptime": 0},
         }
         group = agent_type.split(".")[0]
         if group not in self._index:
             self._index[group] = []
         self._index[group].append(agent_id)
+        self._invalidate_routing_cache(agent_type)
         return agent_id
 
     def get(self, agent_id: str) -> Optional[Dict[str, Any]]:
@@ -59,7 +62,34 @@ class AgentRegistry:
             return False
         self._agents[agent_id]["status"] = status.value
         self._agents[agent_id]["updated_at"] = time.time()
+        self._invalidate_routing_cache(self._agents[agent_id]["type"])
         return True
+
+    def update_health(self, agent_id: str, healthy: bool) -> bool:
+        if agent_id not in self._agents:
+            return False
+        self._agents[agent_id]["healthy"] = healthy
+        self._agents[agent_id]["updated_at"] = time.time()
+        self._invalidate_routing_cache(self._agents[agent_id]["type"])
+        return True
+
+    def resolve_handler(self, agent_type: str) -> Optional[Dict[str, Any]]:
+        cached_id = self._routing_cache.get(agent_type)
+        if cached_id:
+            cached_agent = self._agents.get(cached_id)
+            if self._is_routable(cached_agent, agent_type):
+                return cached_agent
+            self._routing_cache.pop(agent_type, None)
+
+        group = agent_type.split(".")[0]
+        for agent_id in self._index.get(group, []):
+            agent = self._agents.get(agent_id)
+            if self._is_routable(agent, agent_type):
+                self._routing_cache[agent_type] = agent_id
+                return agent
+
+        self._routing_cache[agent_type] = None
+        return None
 
     def delete(self, agent_id: str) -> bool:
         if agent_id not in self._agents:
@@ -68,10 +98,25 @@ class AgentRegistry:
         group = agent["type"].split(".")[0]
         if group in self._index and agent_id in self._index[group]:
             self._index[group].remove(agent_id)
+        self._invalidate_routing_cache(agent["type"])
         return True
 
     def count(self) -> int:
         return len(self._agents)
+
+    def _is_routable(self, agent: Optional[Dict[str, Any]], agent_type: str) -> bool:
+        return bool(
+            agent
+            and agent["type"] == agent_type
+            and agent["status"] == AgentStatus.RUNNING.value
+            and agent.get("healthy", False)
+        )
+
+    def _invalidate_routing_cache(self, agent_type: str) -> None:
+        group = agent_type.split(".")[0]
+        for cached_type in list(self._routing_cache):
+            if cached_type == agent_type or cached_type.split(".")[0] == group:
+                self._routing_cache.pop(cached_type, None)
 
 # 2019-01-29T11:24:49 update
 

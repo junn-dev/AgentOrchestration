@@ -40,6 +40,40 @@ class TestAgentRegistry:
         agent = self.registry.get(agent_id)
         assert agent["status"] == "running"
 
+    def test_resolve_handler_requires_running_healthy_agent(self):
+        pending_id = self.registry.register("old-agent", "worker.processor")
+        unhealthy_id = self.registry.register("unhealthy-agent", "worker.processor")
+        healthy_id = self.registry.register("healthy-agent", "worker.processor")
+
+        self.registry.update_status(pending_id, AgentStatus.PENDING)
+        self.registry.update_status(unhealthy_id, AgentStatus.RUNNING)
+        self.registry.update_health(unhealthy_id, False)
+        self.registry.update_status(healthy_id, AgentStatus.RUNNING)
+
+        handler = self.registry.resolve_handler("worker.processor")
+
+        assert handler is not None
+        assert handler["id"] == healthy_id
+
+    def test_resolve_handler_invalidates_cached_unhealthy_handler(self):
+        first_id = self.registry.register("first-agent", "worker.processor")
+        second_id = self.registry.register("second-agent", "worker.processor")
+        self.registry.update_status(first_id, AgentStatus.RUNNING)
+        self.registry.update_status(second_id, AgentStatus.RUNNING)
+
+        assert self.registry.resolve_handler("worker.processor")["id"] == first_id
+
+        self.registry.update_health(first_id, False)
+
+        assert self.registry.resolve_handler("worker.processor")["id"] == second_id
+
+    def test_resolve_handler_defers_when_no_healthy_handler_exists(self):
+        agent_id = self.registry.register("test-agent", "worker.processor")
+        self.registry.update_status(agent_id, AgentStatus.RUNNING)
+        self.registry.update_health(agent_id, False)
+
+        assert self.registry.resolve_handler("worker.processor") is None
+
     def test_delete_agent(self):
         agent_id = self.registry.register("test-agent", "worker.processor")
         assert self.registry.delete(agent_id)
