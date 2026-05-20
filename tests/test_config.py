@@ -1,4 +1,5 @@
 import pytest
+import os
 from src.common.config import Config
 
 
@@ -31,6 +32,23 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_env_overrides_coerce_boolean_values(self, monkeypatch):
+        monkeypatch.setattr(
+            os,
+            "environ",
+            {
+                "AO_FEATURE_ENABLED": "true",
+                "AO_FEATURE_DISABLED": "FALSE",
+                "AO_FEATURE_NAME": "falsehood",
+            },
+        )
+
+        config = Config()
+
+        assert config.get("feature.enabled") is True
+        assert config.get("feature.disabled") is False
+        assert config.get("feature.name") == "falsehood"
 
 # 2019-02-01T18:58:35 update
 
