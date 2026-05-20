@@ -1,4 +1,5 @@
 import pytest
+import threading
 from src.common.metrics import MetricsCollector
 
 
@@ -30,6 +31,18 @@ class TestMetricsCollector:
         time.sleep(0.01)
         duration = self.metrics.stop_timer("operation")
         assert duration > 0.005
+
+    def test_stop_timer_records_duration_without_reentering_lock(self):
+        self.metrics.start_timer("operation")
+
+        thread = threading.Thread(target=self.metrics.stop_timer, args=("operation",))
+        thread.start()
+        thread.join(timeout=1.0)
+
+        assert not thread.is_alive()
+        snapshot = self.metrics.snapshot()
+        assert snapshot["histograms"]["operation"]["count"] == 1
+        assert self.metrics.stop_timer("operation") == 0.0
 
 # 2019-07-16T09:29:21 update
 
