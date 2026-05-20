@@ -5,6 +5,10 @@ import json
 from typing import Any, Dict, Optional
 
 
+class ConfigError(ValueError):
+    """Raised when configuration input is ambiguous or invalid."""
+
+
 class Config:
     def __init__(self, config_path: Optional[str] = None):
         self._data: Dict[str, Any] = {}
@@ -18,9 +22,17 @@ class Config:
 
     def _load_env_overrides(self) -> None:
         prefix = "AO_"
+        normalized_keys: Dict[str, str] = {}
         for key, value in os.environ.items():
             if key.startswith(prefix):
                 config_key = key[len(prefix):].lower().replace("_", ".")
+                previous_key = normalized_keys.get(config_key)
+                if previous_key and previous_key != key:
+                    raise ConfigError(
+                        "Environment overrides collide after normalization: "
+                        f"{previous_key} and {key} both map to {config_key}",
+                    )
+                normalized_keys[config_key] = key
                 self._set_nested(config_key, value)
 
     def _set_nested(self, key: str, value: Any) -> None:

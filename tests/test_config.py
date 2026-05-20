@@ -1,5 +1,8 @@
+import os
+
 import pytest
-from src.common.config import Config
+
+from src.common.config import Config, ConfigError
 
 
 class TestConfig:
@@ -31,6 +34,19 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_env_override_case_collision_raises_error(self, monkeypatch):
+        monkeypatch.setattr(
+            os,
+            "environ",
+            {
+                "AO_APP_PORT": "8080",
+                "AO_app_port": "9090",
+            },
+        )
+
+        with pytest.raises(ConfigError, match="both map to app.port"):
+            Config()
 
 # 2019-02-01T18:58:35 update
 
