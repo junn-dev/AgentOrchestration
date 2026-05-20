@@ -3,16 +3,33 @@
 import argparse
 import sys
 
-from src.common.config import Config
 from src.common.logging import configure_logging
 
 
-def cli():
+def write_data(message: str) -> None:
+    print(message, file=sys.stdout)
+
+
+def write_error(message: str) -> None:
+    print(message, file=sys.stderr)
+
+
+class AgentOrchestratorArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}: error: {message}\n")
+
+
+def cli(argv=None):
     parser = argparse.ArgumentParser(description="Agent Orchestrator CLI")
     parser.add_argument("--config", "-c", help="Path to config file")
     parser.add_argument("--verbose", "-v", action="store_true", help="Enable verbose output")
 
-    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    subparsers = parser.add_subparsers(
+        dest="command",
+        help="Available commands",
+        parser_class=AgentOrchestratorArgumentParser,
+    )
 
     init_parser = subparsers.add_parser("init", help="Initialize a new project")
     init_parser.add_argument("name", help="Project name")
@@ -27,7 +44,7 @@ def cli():
     logs_parser.add_argument("agent_id", help="Agent ID")
     logs_parser.add_argument("--tail", "-t", type=int, default=50, help="Number of lines")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.verbose:
         configure_logging("DEBUG")
@@ -35,15 +52,16 @@ def cli():
         configure_logging("INFO")
 
     if args.command == "init":
-        print(f"Initializing project: {args.name}")
+        write_data(f"Initializing project: {args.name}")
     elif args.command == "deploy":
-        print(f"Deploying agent from manifest: {args.manifest}")
+        write_data(f"Deploying agent from manifest: {args.manifest}")
     elif args.command == "status":
-        print("Checking agent status...")
+        write_data("Checking agent status...")
     elif args.command == "logs":
-        print(f"Fetching logs for agent: {args.agent_id}")
+        write_data(f"Fetching logs for agent: {args.agent_id}")
     else:
-        parser.print_help()
+        write_error("error: no command specified")
+        parser.print_help(sys.stderr)
         sys.exit(1)
 
 
