@@ -1,5 +1,5 @@
 import pytest
-from src.common.config import Config
+from src.common.config import Config, ConfigError
 
 
 class TestConfig:
@@ -31,6 +31,33 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_scalar_env_override_cannot_replace_existing_branch(
+        self,
+        tmp_path,
+        monkeypatch,
+    ):
+        monkeypatch.setenv("AO_APP", "scalar")
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"app": {"name": "agent-orchestrator"}}')
+
+        with pytest.raises(ConfigError, match="Cannot replace config branch"):
+            Config(str(config_file))
+
+    def test_nested_set_cannot_descend_through_existing_scalar(self):
+        config = Config()
+        config.set("app", "agent-orchestrator")
+
+        with pytest.raises(ConfigError, match="'app' is already a scalar"):
+            config.set("app.name", "api")
+
+    def test_sibling_nested_values_still_merge_under_existing_branch(self):
+        config = Config()
+        config.set("app.name", "agent-orchestrator")
+        config.set("app.port", 8080)
+
+        assert config.get("app.name") == "agent-orchestrator"
+        assert config.get("app.port") == 8080
 
 # 2019-02-01T18:58:35 update
 
