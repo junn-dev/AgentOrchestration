@@ -1,4 +1,4 @@
-.PHONY: install test lint clean build run
+.PHONY: install test lint manifest-check manifest-generate clean build run
 
 install:
 	uv sync
@@ -9,6 +9,12 @@ test:
 lint:
 	flake8 src/ tests/
 	mypy src/ --ignore-missing-imports
+
+manifest-generate:
+	python tools/generate_dependency_manifest.py
+
+manifest-check:
+	python tools/generate_dependency_manifest.py --check
 
 clean:
 	rm -rf build/ dist/ *.egg-info/ __pycache__/
