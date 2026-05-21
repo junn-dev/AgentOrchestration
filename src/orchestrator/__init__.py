@@ -3,8 +3,24 @@
 from .engine import OrchestrationEngine
 from .scheduler import TaskScheduler
 from .workflow import WorkflowManager
+from .data_lake import (
+    DataClassificationRegistry,
+    DataLakeIngestionPipeline,
+    DataLakeManifest,
+    DataLakePolicyError,
+    DataLakeWriteRecord,
+)
 
-__all__ = ["OrchestrationEngine", "TaskScheduler", "WorkflowManager"]
+__all__ = [
+    "OrchestrationEngine",
+    "TaskScheduler",
+    "WorkflowManager",
+    "DataClassificationRegistry",
+    "DataLakeIngestionPipeline",
+    "DataLakeManifest",
+    "DataLakePolicyError",
+    "DataLakeWriteRecord",
+]
 
 # 2019-07-01T16:04:27 update
 
