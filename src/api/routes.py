@@ -1,12 +1,22 @@
 """API route definitions."""
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Request
 from typing import List, Dict, Optional
 
 from src.agent import AgentRegistry, AgentStatus
+from src.api.artifacts import (
+    ArtifactIngestionService,
+    ArtifactUploadError,
+)
 
 router = APIRouter()
 registry = AgentRegistry()
+artifact_service = ArtifactIngestionService()
+
+
+def set_artifact_service(service: ArtifactIngestionService) -> None:
+    global artifact_service
+    artifact_service = service
 
 
 @router.get("/agents")
@@ -53,6 +63,25 @@ async def stop_agent(agent_id: str):
 @router.get("/agents/count")
 async def agent_count():
     return {"count": registry.count()}
+
+
+@router.post("/artifacts", status_code=201)
+async def upload_artifact(request: Request):
+    try:
+        artifact_service.validate_content_length(request.headers.get("content-length"))
+        body = await request.body()
+        record = artifact_service.ingest(
+            body,
+            request.headers.get("content-type", "application/octet-stream"),
+        )
+    except ArtifactUploadError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    return {
+        "artifact_id": record.artifact_id,
+        "content_type": record.content_type,
+        "size": record.size,
+    }
 
 # 2019-03-18T11:10:18 update
 
