@@ -1,0 +1,10 @@
+services:
+  agent-orchestrator:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: runtime
+    image: agent-orchestrator:local
+    ports:
+      - "8000:8000"
+

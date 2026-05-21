@@ -25,5 +25,7 @@ jobs:
         run: uv sync
       - name: Run tests
         run: uv run pytest --cov=src tests/
+      - name: Validate deterministic Docker packaging
+        run: DOCKER_BUILDKIT=1 docker build --target runtime -f infra/Dockerfile .
       - name: Lint
         run: uv run flake8 src/ tests/

@@ -47,6 +47,20 @@ ao deploy examples/hello-agent.yaml
 ao status --watch
 ```
 
+## Docker Packaging
+
+The Docker build separates dependency resolution from final packaging:
+
+- `wheels` stage: the only stage that may access external package sources while building local wheels.
+- `runtime` stage: copies prebuilt wheels and installs them with `--no-index --find-links=/wheels`.
+- The runtime packaging install uses BuildKit `RUN --network=none` so the final image cannot resolve external resources after dependency verification.
+
+Build the runtime image locally:
+
+```bash
+DOCKER_BUILDKIT=1 docker build --target runtime -f infra/Dockerfile .
+```
+
 ## Documentation
 
 Full documentation at [docs.agent-orchestrator.io](https://docs.agent-orchestrator.io)

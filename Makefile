@@ -1,4 +1,4 @@
-.PHONY: install test lint clean build run
+.PHONY: install test lint clean build run docker-build docker-up docker-down
 
 install:
 	uv sync
