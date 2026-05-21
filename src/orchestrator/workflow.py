@@ -4,6 +4,11 @@ from enum import Enum
 from typing import Any, Callable, Dict, List, Optional
 from uuid import uuid4
 
+from src.orchestrator.artifact_policy import (
+    ArtifactRetentionPolicy,
+    ArtifactRetentionPolicyValidator,
+)
+
 
 class StepStatus(Enum):
     PENDING = "pending"
@@ -32,11 +37,19 @@ class Workflow:
         self.description = description
         self.steps: List[WorkflowStep] = []
         self._step_map: Dict[str, WorkflowStep] = {}
+        self.artifact_retention_policies: List[ArtifactRetentionPolicy] = []
         self.status = StepStatus.PENDING
 
     def add_step(self, step: WorkflowStep) -> "Workflow":
         self.steps.append(step)
         self._step_map[step.id] = step
+        return self
+
+    def add_artifact_retention_policy(
+        self,
+        policy: ArtifactRetentionPolicy,
+    ) -> "Workflow":
+        self.artifact_retention_policies.append(policy)
         return self
 
     def get_step(self, step_id: str) -> Optional[WorkflowStep]:
@@ -46,6 +59,7 @@ class Workflow:
 class WorkflowManager:
     def __init__(self):
         self._workflows: Dict[str, Workflow] = {}
+        self.artifact_policy_validator = ArtifactRetentionPolicyValidator()
 
     def create_workflow(self, name: str, description: str = "") -> Workflow:
         workflow = Workflow(name, description)
@@ -64,6 +78,13 @@ class WorkflowManager:
     def execute_workflow(self, workflow_id: str) -> bool:
         workflow = self._workflows.get(workflow_id)
         if not workflow:
+            return False
+
+        decision = self.artifact_policy_validator.validate_all(
+            workflow.artifact_retention_policies
+        )
+        if not decision.accepted:
+            workflow.status = StepStatus.FAILED
             return False
 
         workflow.status = StepStatus.RUNNING
