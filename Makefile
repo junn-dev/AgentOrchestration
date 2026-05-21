@@ -1,4 +1,4 @@
-.PHONY: install test lint clean build run
+.PHONY: install test lint clean build run docker-build docker-up docker-down docker-audit
 
 install:
 	uv sync
@@ -22,6 +22,9 @@ run:
 
 docker-build:
 	docker compose -f infra/docker-compose.yml build
+
+docker-audit:
+	python scripts/audit_docker_metadata.py
 
 docker-up:
 	docker compose -f infra/docker-compose.yml up -d
