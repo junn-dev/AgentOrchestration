@@ -2,12 +2,32 @@
 
 import time
 import logging
+from email.message import Message
 from typing import Callable
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
 logger = logging.getLogger(__name__)
+
+
+class MultipartBoundaryMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        content_type = request.headers.get("content-type", "")
+        if content_type.lower().startswith("multipart/form-data"):
+            message = Message()
+            message["content-type"] = content_type
+            boundary = message.get_param("boundary", header="content-type")
+
+            if not boundary:
+                logger.warning("Rejected multipart upload without boundary")
+                return Response(
+                    status_code=400,
+                    content="Missing multipart boundary",
+                    headers={"X-Upload-Rejected": "missing-boundary"},
+                )
+
+        return await call_next(request)
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
