@@ -3,7 +3,13 @@
 from .registry import AgentRegistry
 from .executor import AgentExecutor
 from .runtime import AgentRuntime
-from .sandbox import AgentSandbox
+
+try:
+    from .sandbox import AgentSandbox
+except ModuleNotFoundError as exc:
+    if exc.name != "resource":
+        raise
+    AgentSandbox = None
 
 __all__ = ["AgentRegistry", "AgentExecutor", "AgentRuntime", "AgentSandbox"]
 

@@ -22,6 +22,7 @@ class AgentRuntime:
     def __init__(self):
         self._processes: Dict[str, subprocess.Popen] = {}
         self._states: Dict[str, RuntimeState] = {}
+        self._failure_reasons: Dict[str, str] = {}
 
     def start(self, agent_id: str, command: list, env: Optional[Dict] = None) -> bool:
         if agent_id in self._processes and self._processes[agent_id].poll() is None:
@@ -43,10 +44,12 @@ class AgentRuntime:
             )
             self._processes[agent_id] = proc
             self._states[agent_id] = RuntimeState.RUNNING
+            self._failure_reasons.pop(agent_id, None)
             logger.info(f"Agent {agent_id} started (PID: {proc.pid})")
             return True
         except Exception as e:
             self._states[agent_id] = RuntimeState.CRASHED
+            self._failure_reasons[agent_id] = f"failed to start: {e}"
             logger.error(f"Failed to start agent {agent_id}: {e}")
             return False
 
@@ -62,6 +65,9 @@ class AgentRuntime:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
+            self._failure_reasons[agent_id] = (
+                f"shutdown timed out after {timeout}s; process killed"
+            )
 
         self._states[agent_id] = RuntimeState.STOPPED
         logger.info(f"Agent {agent_id} stopped")
@@ -69,13 +75,31 @@ class AgentRuntime:
 
     def get_state(self, agent_id: str) -> RuntimeState:
         proc = self._processes.get(agent_id)
-        if proc and proc.poll() is not None:
+        if (
+            proc
+            and proc.poll() is not None
+            and self._states.get(agent_id) not in {RuntimeState.STOPPED}
+        ):
+            if self._states.get(agent_id) == RuntimeState.RUNNING:
+                self._failure_reasons[agent_id] = self._build_failure_reason(proc)
             self._states[agent_id] = RuntimeState.CRASHED
         return self._states.get(agent_id, RuntimeState.STOPPED)
+
+    def get_failure_reason(self, agent_id: str) -> Optional[str]:
+        self.get_state(agent_id)
+        return self._failure_reasons.get(agent_id)
 
     def is_running(self, agent_id: str) -> bool:
         proc = self._processes.get(agent_id)
         return proc is not None and proc.poll() is None
+
+    def _build_failure_reason(self, proc: subprocess.Popen) -> str:
+        return_code = proc.returncode
+        if return_code is None:
+            return "process still running"
+        if return_code < 0:
+            return f"process terminated by signal {-return_code}"
+        return f"process exited with code {return_code}"
 
 # 2019-01-11T10:56:26 update
 
