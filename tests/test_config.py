@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from src.common.config import Config
 
@@ -31,6 +33,23 @@ class TestConfig:
         data = config.to_dict()
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
+
+    def test_ignores_runtime_ao_env_vars(self, monkeypatch):
+        monkeypatch.setattr(
+            os,
+            "environ",
+            {
+                "AO_AGENT_ID": "agent-123",
+                "AO_API_KEY": "secret-key",
+                "AO_CONFIG_SERVER_PORT": "8080",
+            },
+        )
+
+        config = Config()
+
+        assert config.get("agent.id") is None
+        assert config.get("api.key") is None
+        assert config.get("server.port") == "8080"
 
 # 2019-02-01T18:58:35 update
 
